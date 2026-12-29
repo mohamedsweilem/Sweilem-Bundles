@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#075b45">
+<title>SWEILEM | إدارة الباقات</title>
+<style>
+:root{--green:#075b45;--gold:#d6b45b;--bg:#f3f5f4;--card:#fff;--ink:#18211e;--muted:#66736e;--line:#dfe6e2;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:var(--green);color:white;padding:20px 16px 16px;border-bottom:4px solid var(--gold)}
+.brand{font-weight:bold;font-size:20px;letter-spacing:.5px}.sub{font-size:13px;opacity:.85;margin-top:5px}
+main{max-width:760px;margin:auto;padding:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #10251b0a}
+h2{font-size:19px;margin:0 0 14px}h3{font-size:17px;margin:0 0 8px}
+button{border:0;border-radius:9px;padding:11px 14px;font-size:15px;font-weight:bold;cursor:pointer;background:var(--green);color:white}
+button.secondary{background:#e8efeb;color:var(--green)}button.danger{background:#fff0ee;color:var(--red)}button.gold{background:var(--gold);color:#2b2516}
+button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+input,textarea{width:100%;padding:12px;border:1px solid #cbd6d0;border-radius:9px;font-size:16px;background:white;color:var(--ink);font-family:inherit}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 5px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}
+.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0;background:#fff}
+.itemtop{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:var(--muted);font-size:13px;line-height:1.7}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.stat{background:#f0f5f2;border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:18px;color:var(--green)}.stat span{font-size:12px;color:var(--muted)}
+.back{background:transparent;color:white;padding:0 0 12px;font-size:14px}.hidden{display:none!important}.empty{text-align:center;color:var(--muted);padding:22px 8px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.full{grid-column:auto}}
+</style></head>
+<body>
+<header><div class="brand">SWEILEM</div><div class="sub">إدارة باقات WE واتصالات</div></header>
+<main>
+<section id="home">
+ <div class="card"><h2>الشركات</h2><p class="muted">اختر الشركة لعرض الأونرات والأفراد التابعين لها.</p>
+ <div id="companies"></div>
+ <div class="actions"><button onclick="showCompanyForm()">＋ إضافة شركة</button></div></div>
+</section>
+<section id="companyPage" class="hidden">
+ <button class="back" onclick="goHome()">← الشركات</button>
+ <div class="card"><h2 id="companyTitle"></h2><div id="owners"></div>
+ <div class="actions"><button onclick="showOwnerForm()">＋ إضافة أونر</button></div></div>
+</section>
+<section id="ownerPage" class="hidden">
+ <button class="back" onclick="goCompany()">← الأونرات</button>
+ <div class="card"><h2 id="ownerTitle"></h2><div id="ownerStats" class="stats"></div>
+ <div class="actions"><button onclick="showPersonForm()">＋ إضافة فرد</button><button class="secondary" onclick="showOwnerEdit()">تعديل بيانات الأونر</button></div>
+ </div>
+ <div class="card"><h2>الأفراد</h2><div id="people"></div></div>
+</section>
+<section id="formPage" class="hidden">
+ <button class="back" onclick="cancelForm()">← رجوع</button>
+ <div class="card"><h2 id="formTitle"></h2><form id="dataForm" onsubmit="saveForm(event)"><div id="formFields" class="grid"></div><div class="actions"><button type="submit">حفظ</button><button type="button" class="secondary" onclick="cancelForm()">إلغاء</button></div></form></div>
+</section>
+<div class="card muted">تنبيه: هذه النسخة تحفظ البيانات على نفس الجهاز والمتصفح فقط. لا تمسح بيانات المتصفح حتى لا تفقدها، ولا تضع كلمات مرور أو بيانات سرية هنا.</div>
+</main><footer>© SWEILEM</footer>
+<script>
+const KEY='sweilem_bundles_v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"companies":[]}'), companyId=null,ownerId=null,formMode='',editId=null,returnPage='home';
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const company=()=>db.companies.find(x=>x.id===companyId);
+const owner=()=>company()?.owners.find(x=>x.id===ownerId);
+function page(id){['home','companyPage','ownerPage','formPage'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function goHome(){page('home');renderCompanies()}
+function goCompany(){page('companyPage');renderOwners()}
+function openCompany(id){companyId=id;page('companyPage');renderOwners()}
+function openOwner(id){ownerId=id;page('ownerPage');renderOwner()}
+function renderCompanies(){
+ $('companies').innerHTML=db.companies.length?db.companies.map(c=>`<div class="item itemtop"><div><h3>${esc(c.name)}</h3><div class="muted">${c.owners.length} أونر</div></div><button onclick="openCompany('${c.id}')">فتح</button></div>`).join(''):'<div class="empty">لا توجد شركات مضافة بعد.</div>';
+}
+function renderOwners(){
+ $('companyTitle').textContent=company()?.name||'الشركة';
+ const os=company()?.owners||[];
+ $('owners').innerHTML=os.length?os.map(o=>`<div class="item"><div class="itemtop"><div><h3>${esc(o.name)}</h3><div class="muted">الرقم الرئيسي: ${esc(o.number||'—')}</div></div><button onclick="openOwner('${o.id}')">فتح</button></div><div class="muted">المخصص: ${o.gb} جيجا · ${o.minutes} دقيقة</div></div>`).join(''):'<div class="empty">لا يوجد أونرات. أضف أول أونر.</div>';
+}
+function renderOwner(){
+ const o=owner();if(!o)return goCompany();
+ $('ownerTitle').textContent=o.name;
+ const usedGB=o.people.reduce((s,p)=>s+(+p.gb||0),0),usedMin=o.people.reduce((s,p)=>s+(+p.minutes||0),0),total=o.people.reduce((s,p)=>s+(+p.price||0),0);
+ $('ownerStats').innerHTML=`<div class="stat"><b>${(+o.gb-usedGB).toFixed(2)}</b><span>جيجا متبقية من ${o.gb}</span></div><div class="stat"><b>${(+o.minutes-usedMin).toFixed(0)}</b><span>دقيقة متبقية من ${o.minutes}</span></div><div class="stat"><b>${total.toFixed(2)} ج</b><span>إجمالي مبالغ الأفراد</span></div>`;
+ $('people').innerHTML=o.people.length?o.people.map(p=>`<div class="item"><div class="itemtop"><h3>${esc(p.name)}</h3><button class="danger" onclick="deletePerson('${p.id}')">حذف</button></div><div class="muted">الرقم: ${esc(p.number||'—')}<br>الجيجا: ${p.gb} · الدقائق: ${p.minutes}<br>السعر: ${(+p.price).toFixed(2)} جنيه<br>ملاحظات: ${esc(p.notes||'—')}</div><div class="actions"><button class="secondary" onclick="editPerson('${p.id}')">تعديل</button></div></div>`).join(''):'<div class="empty">لا يوجد أفراد لهذا الأونر بعد.</div>';
+}
+function showCompanyForm(){openForm('company','إضافة شركة',[['name','اسم الشركة','text',true]],'home')}
+function showOwnerForm(){openForm('owner','إضافة أونر',[['name','اسم الأونر','text',true],['number','الرقم الرئيسي','tel',false],['gb','إجمالي الجيجابايت','number',true],['minutes','إجمالي الدقائق','number',true],['notes','ملاحظات','textarea',false]],'companyPage')}
+function showOwnerEdit(){let o=owner();openForm('ownerEdit','تعديل بيانات الأونر',[['name','اسم الأونر','text',true],['number','الرقم الرئيسي','tel',false],['gb','إجمالي الجيجابايت','number',true],['minutes','إجمالي الدقائق','number',true],['notes','ملاحظات','textarea',false]],'ownerPage',o)}
+function showPersonForm(){openForm('person','إضافة فرد',[['name','اسم الفرد','text',true],['number','رقم الفرد','tel',false],['gb','الجيجابايت','number',true],['minutes','الدقائق','number',true],['price','السعر بالجنيه','number',true],['notes','ملاحظات','textarea',false]],'ownerPage')}
+function editPerson(id){let p=owner().people.find(x=>x.id===id);openForm('personEdit','تعديل بيانات الفرد',[['name','اسم الفرد','text',true],['number','رقم الفرد','tel',false],['gb','الجيجابايت','number',true],['minutes','الدقائق','number',true],['price','السعر بالجنيه','number',true],['notes','ملاحظات','textarea',false]],'ownerPage',p)}
+function openForm(mode,title,fields,back,obj=null){
+ formMode=mode;editId=obj?.id||null;returnPage=back;$('formTitle').textContent=title;
+ $('formFields').innerHTML=fields.map(([key,label,type,req])=>`<div class="${type==='textarea'?'full':''}"><label>${label}${req?' *':''}</label>${type==='textarea'?`<textarea name="${key}" rows="2">${esc(obj?.[key]??'')}</textarea>`:`<input name="${key}" type="${type}" ${req?'required':''} ${type==='number'?'min="0" step="any"':''} value="${esc(obj?.[key]??'')}">`}</div>`).join('');
+ page('formPage');
+}
+function cancelForm(){page(returnPage);if(returnPage==='home')renderCompanies();if(returnPage==='companyPage')renderOwners();if(returnPage==='ownerPage')renderOwner()}
+function saveForm(e){
+ e.preventDefault();const data=Object.fromEntries(new FormData(e.target).entries());
+ for(const k of ['gb','minutes','price'])if(k in data)data[k]=Number(data[k]||0);
+ if(formMode==='company'){db.companies.push({id:uid(),name:data.name,owners:[]});save();goHome();return}
+ if(formMode==='owner'){company().owners.push({id:uid(),...data,people:[]});save();goCompany();return}
+ if(formMode==='ownerEdit'){Object.assign(owner(),data);save();page('ownerPage');renderOwner();return}
+ if(formMode==='person'){owner().people.push({id:uid(),...data});}
+ if(formMode==='personEdit'){Object.assign(owner().people.find(p=>p.id===editId),data);}
+ save();page('ownerPage');renderOwner();
+}
+function deletePerson(id){if(confirm('هل تريد حذف هذا الفرد؟')){owner().people=owner().people.filter(p=>p.id!==id);save();renderOwner()}}
+goHome();
+</script></body></html>
